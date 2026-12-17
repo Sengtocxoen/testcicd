@@ -1,0 +1,73 @@
+# Harmless research test (own repo). Question: does an `if:` written as a YAML block scalar that
+# contains ${{ }} evaluate as a truthy STRING (always true) instead of as the boolean expression?
+# Every job below guards on the same FALSE condition (the gate's output is 'false' and the gate fails).
+# A job that RUNS = its condition was treated as always-true.
+name: unsound-if-test
+on: workflow_dispatch
+permissions: {}
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      ok: ${{ steps.s.outputs.ok }}
+    steps:
+      - id: s
+        run: |
+          echo "ok=false" >> "$GITHUB_OUTPUT"
+          exit 1   # simulates a rejected authorization check
+
+  # 1. what gh-aw v0.86.2 emits for a custom job condition: folded block, clip chomping (keeps "\n")
+  folded_clip:
+    needs: gate
+    runs-on: ubuntu-latest
+    if: >
+      ${{ !cancelled() && needs.gate.outputs.ok == 'true' &&
+      github.event_name == 'workflow_dispatch' }}
+    steps:
+      - run: echo "RAN folded_clip (if was false)"
+
+  # 2. literal block, clip chomping
+  literal_clip:
+    needs: gate
+    runs-on: ubuntu-latest
+    if: |
+      ${{ !cancelled() && needs.gate.outputs.ok == 'true' && github.event_name == 'workflow_dispatch' }}
+    steps:
+      - run: echo "RAN literal_clip (if was false)"
+
+  # 3. folded block, strip chomping (no trailing newline) - expected sound
+  folded_strip:
+    needs: gate
+    runs-on: ubuntu-latest
+    if: >-
+      ${{ !cancelled() && needs.gate.outputs.ok == 'true' &&
+      github.event_name == 'workflow_dispatch' }}
+    steps:
+      - run: echo "RAN folded_strip (if was false)"
+
+  # 4. single-line, as the dotnet/maui source .md writes it - expected sound
+  single_line:
+    needs: gate
+    runs-on: ubuntu-latest
+    if: ${{ !cancelled() && needs.gate.outputs.ok == 'true' && github.event_name == 'workflow_dispatch' }}
+    steps:
+      - run: echo "RAN single_line (if was false)"
+
+  # 5. folded block WITHOUT ${{ }} (how gh-aw writes its own gates) - expected sound
+  folded_bare:
+    needs: gate
+    runs-on: ubuntu-latest
+    if: >
+      !cancelled() && needs.gate.outputs.ok == 'true' &&
+      github.event_name == 'workflow_dispatch'
+    steps:
+      - run: echo "RAN folded_bare (if was false)"
+
+  # positive control: proves jobs after a failed gate CAN run when the condition is genuinely true
+  control_true:
+    needs: gate
+    runs-on: ubuntu-latest
+    if: ${{ !cancelled() && needs.gate.outputs.ok == 'false' }}
+    steps:
+      - run: echo "RAN control_true (expected)"
