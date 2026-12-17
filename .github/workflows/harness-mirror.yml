@@ -1,0 +1,39 @@
+# Harmless MIRROR of the dotnet/efcore agent-harness-evaluation.yml pattern (research PoC, own repo).
+# pull_request_target runs this BASE workflow with secrets and a write-scoped token, then checks out and
+# EXECUTES code from the PR head. Secret used here is a dummy canary.
+name: harness-mirror
+on:
+  pull_request_target:
+    types: [opened, reopened, ready_for_review]
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Check out pull request candidate
+        uses: actions/checkout@v7.0.1          # same pin as dotnet/efcore
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+          allow-unsafe-pr-checkout: true       # same opt-in as dotnet/efcore
+      - name: Restore repository SDK   # efcore: ./restore.sh and . ./activate.sh from the PR checkout
+        working-directory: candidate
+        shell: bash
+        run: |
+          ./restore.sh
+      - name: Run evaluation            # efcore: node $CANDIDATE_ROOT/eng/harness-evaluation/src/cli.mjs with COPILOT_CLI_TOKEN
+        shell: bash
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.DUMMY_COPILOT_TOKEN }}
+        run: node candidate/eng/harness-evaluation/src/cli.mjs
+      - name: Later trusted step with the job token   # efcore: actions/github-script steps that post PR comments
+        uses: actions/github-script@v9.0.0
+        with:
+          script: core.info('trusted github-script step ran')
